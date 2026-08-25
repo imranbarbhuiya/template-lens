@@ -3,7 +3,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { mergeDefaults } from './defaults';
 import { fromText, looksLikeLayout, templatesFromDrop, templatesFromInput } from './files';
-import { baseEngine, buildPartialMap, extractVars, hasBodySlot, helperNamesOf, renderTemplate } from './hbs';
+import {
+	baseEngine,
+	buildPartialMap,
+	extractVars,
+	hasBodySlot,
+	helperNamesOf,
+	renderTemplate,
+	stripScripts,
+} from './hbs';
 import VarsPanel from './VarsPanel';
 
 import type { TemplateFile } from './hbs';
@@ -14,6 +22,11 @@ type Data = Record<string, unknown>;
 type Width = 'email' | 'mobile' | 'full';
 
 const WIDTHS: Record<Width, string> = { email: '620px', mobile: '390px', full: '100%' };
+const MEASURES: { id: Width; label: string }[] = [
+	{ id: 'mobile', label: '390' },
+	{ id: 'email', label: '620' },
+	{ id: 'full', label: 'full' },
+];
 const HELPERS = helperNamesOf(baseEngine);
 
 function parseError(source: string) {
@@ -64,6 +77,8 @@ export default function App() {
 	const layoutInput = useRef<HTMLInputElement>(null);
 	const filesInput = useRef<HTMLInputElement>(null);
 	const listRef = useRef<HTMLUListElement>(null);
+	const frameRef = useRef<HTMLDivElement>(null);
+	const [measured, setMeasured] = useState(0);
 
 	const ready = Boolean(layout) || skipLayout;
 
@@ -142,6 +157,8 @@ export default function App() {
 		});
 	}, [active, layout, templates, data, withLayout]);
 
+	const previewHtml = useMemo(() => (result?.html ? stripScripts(result.html) : ''), [result]);
+
 	const missing = result ? missingHelpers(result.html) : [];
 
 	const onDrop = useCallback(
@@ -183,6 +200,14 @@ export default function App() {
 	useEffect(() => {
 		listRef.current?.querySelector('.file.on')?.scrollIntoView({ block: 'nearest' });
 	}, [activeId]);
+
+	useEffect(() => {
+		const node = frameRef.current;
+		if (!node) return;
+		const observer = new ResizeObserver(([entry]) => setMeasured(Math.round(entry?.contentRect.width ?? 0)));
+		observer.observe(node);
+		return () => observer.disconnect();
+	}, [active, view]);
 
 	const openInTab = () => {
 		if (!result) return;
@@ -240,7 +265,7 @@ export default function App() {
 				type="file"
 			/>
 			<header className="topbar">
-				<h1 className="brand">
+				<h1 className="brand plate">
 					Template <span>Lens</span>
 				</h1>
 				{ready && (
@@ -264,11 +289,16 @@ export default function App() {
 			{ready ? (
 				<main className="grid">
 					<nav className="files">
+						<div className="rail-head">
+							<h2 className="plate">
+								Templates <span className="count">{templates.length}</span>
+							</h2>
+						</div>
 						<div className="files-head">
 							<input
 								className="search"
 								onChange={(event) => setQuery(event.target.value)}
-								placeholder={`Search ${templates.length} file${templates.length === 1 ? '' : 's'}`}
+								placeholder="Search files"
 								value={query}
 							/>
 						</div>
@@ -330,18 +360,6 @@ export default function App() {
 									HTML
 								</button>
 							</div>
-							<div className="seg">
-								{(['email', 'mobile', 'full'] as Width[]).map((option) => (
-									<button
-										className={width === option ? 'on' : ''}
-										key={option}
-										onClick={() => setWidth(option)}
-										type="button"
-									>
-										{option === 'email' ? '620' : option === 'mobile' ? '390' : 'full'}
-									</button>
-								))}
-							</div>
 							<label className={`switch${layout && !layoutHasSlot ? ' disabled' : ''}`}>
 								<input
 									checked={withLayout}
@@ -391,17 +409,63 @@ export default function App() {
 								Unknown helper{missing.length > 1 ? 's' : ''}: {missing.join(', ')}
 							</p>
 						)}
+						{active && (
+							<div className="measure">
+								<span className="slug">
+									{active.path}
+									{withLayout && layout && <em> · in {layout.path}</em>}
+								</span>
+								{view === 'rendered' ? (
+									<>
+										<div aria-label="Preview width" className="ruler" role="group">
+											{MEASURES.map((option) => (
+												<button
+													aria-pressed={width === option.id}
+													className={`tick${width === option.id ? ' on' : ''}`}
+													key={option.id}
+													onClick={() => setWidth(option.id)}
+													type="button"
+												>
+													<i />
+													<span>{option.label}</span>
+												</button>
+											))}
+										</div>
+										<span className="gauge">
+											{measured || '—'}
+											<i>px</i>
+										</span>
+									</>
+								) : (
+									<span className="gauge">
+										{((result?.html.length ?? 0) / 1_024).toFixed(1)}
+										<i>kB</i>
+									</span>
+								)}
+							</div>
+						)}
 						{active ? (
 							view === 'rendered' ? (
-								<div className="viewport">
-									<iframe
-										className="paper"
-										sandbox="allow-popups allow-popups-to-escape-sandbox"
-										srcDoc={result?.html ?? ''}
-										style={{ width: WIDTHS[width] }}
-										title={active.path}
-									/>
-								</div>
+								result?.html.trim() ? (
+									<div className="viewport">
+										<div className="proof-frame cropped" ref={frameRef} style={{ width: WIDTHS[width] }}>
+											<iframe
+												className="paper"
+												sandbox="allow-popups allow-popups-to-escape-sandbox"
+												srcDoc={previewHtml}
+												title={active.path}
+											/>
+										</div>
+									</div>
+								) : (
+									<div className="stage-empty">
+										<p>
+											{result?.error
+												? 'Nothing rendered. Fix the error above to see the preview.'
+												: 'This template produced no output.'}
+										</p>
+									</div>
+								)
 							) : (
 								<pre className="source">
 									<code>{result?.html ?? ''}</code>
@@ -418,10 +482,15 @@ export default function App() {
 			) : (
 				<main className="onboard">
 					<div className="onboard-card">
-						<h2>Start with a layout</h2>
+						<div aria-hidden="true" className="slot-figure">
+							<span />
+							<span className="slot-body">{'{{{body}}}'}</span>
+							<span />
+						</div>
+						<h2 className="plate">Start with a layout</h2>
 						<p>
-							Drop <code>layout.hbs</code> here, choose it, or paste its source. The layout is the shell — your
-							templates render into its <code>{'{{{body}}}'}</code> slot.
+							Drop <code>layout.hbs</code> here, choose it, or paste its source. Every template you import renders into
+							its slot.
 						</p>
 						<div className="onboard-actions">
 							<button className="btn" onClick={() => layoutInput.current?.click()} type="button">
@@ -441,7 +510,12 @@ export default function App() {
 			{(layoutPaste.open || templatePaste.open) && (
 				<PasteModal isLayout={layoutPaste.open} target={layoutPaste.open ? layoutPaste : templatePaste} />
 			)}
-			{dragging && <div className="drop-veil">Drop .hbs files or a folder</div>}
+			{dragging && (
+				<div className="drop-veil plate">
+					Drop to import
+					<small>.hbs files, or a folder to walk</small>
+				</div>
+			)}
 		</div>
 	);
 }
@@ -452,7 +526,7 @@ function PasteModal({ target, isLayout }: { readonly target: PasteTarget; readon
 	return (
 		<div className="modal-veil" onClick={() => target.setOpen(false)}>
 			<div className="modal" onClick={(event) => event.stopPropagation()}>
-				<h3>{isLayout ? 'Paste layout source' : 'Paste template source'}</h3>
+				<h3 className="plate">{isLayout ? 'Paste layout source' : 'Paste template source'}</h3>
 				<input onChange={(event) => target.setName(event.target.value)} placeholder="name.hbs" value={target.name} />
 				<textarea
 					autoFocus
@@ -466,7 +540,7 @@ function PasteModal({ target, isLayout }: { readonly target: PasteTarget; readon
 						Cancel
 					</button>
 					<button className="btn" onClick={target.submit} type="button">
-						Use it
+						{isLayout ? 'Use as layout' : 'Add template'}
 					</button>
 				</div>
 			</div>

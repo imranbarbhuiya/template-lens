@@ -57,12 +57,16 @@ still previews.
 
 ## Toolbar
 
-| Control                       | Does                                           |
-| ----------------------------- | ---------------------------------------------- |
-| Preview / HTML                | rendered output, or the HTML it produced       |
-| 620 / 390 / full              | preview width — 620 for email, 390 for a phone |
-| in layout                     | render inside the layout or on its own         |
-| Copy HTML / Download / Open ↗ | take the output elsewhere                      |
+| Control                       | Does                                     |
+| ----------------------------- | ---------------------------------------- |
+| Preview / HTML                | rendered output, or the HTML it produced |
+| in layout                     | render inside the layout or on its own   |
+| Copy HTML / Download / Open ↗ | take the output elsewhere                |
+
+Under the toolbar, the measure strip names the file you're looking at and how it's being rendered. Its
+ruler sets the preview width — 620 for email, 390 for a phone, or full — and the readout on the right
+reports the width the preview is actually getting, in px. In the HTML view it reports the output size
+instead, which is worth watching: Gmail clips a message past ~102 kB.
 
 A red dot next to a filename means that file doesn't parse; select it to see the error.
 

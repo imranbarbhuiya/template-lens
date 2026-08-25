@@ -164,8 +164,8 @@ export default function VarsPanel({ tree, data, onData }: PanelProps) {
 
 	return (
 		<aside className="vars">
-			<header className="vars-head">
-				<h2>
+			<header className="rail-head">
+				<h2 className="plate">
 					Variables <span className="count">{tree.length}</span>
 				</h2>
 				<div className="seg">

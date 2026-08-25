@@ -339,3 +339,31 @@ function messageOf(error: unknown) {
 	if (error instanceof Error) return error.message;
 	return String(error);
 }
+
+function doctypeOf(doc: Document) {
+	const type = doc.doctype;
+	if (!type) return '';
+	let out = `<!DOCTYPE ${type.name}`;
+	if (type.publicId) out += ` PUBLIC "${type.publicId}"`;
+	if (type.systemId) out += `${type.publicId ? '' : ' SYSTEM'} "${type.systemId}"`;
+	return `${out}>\n`;
+}
+
+/**
+ * The preview frame is sandboxed without allow-scripts, so a template carrying a <script>
+ * or an onclick logs a blocked-execution error on every re-render. Mail clients strip both
+ * anyway, so the preview loses nothing by dropping them first.
+ */
+export function stripScripts(html: string) {
+	const doc = new DOMParser().parseFromString(html, 'text/html');
+	for (const node of doc.querySelectorAll('script')) node.remove();
+	for (const node of doc.querySelectorAll('*')) {
+		for (const name of node.getAttributeNames()) {
+			const value = node.getAttribute(name) ?? '';
+			if (name.startsWith('on')) node.removeAttribute(name);
+			// Blanking the href instead would drop the link styling the preview is there to show.
+			else if (/^\s*javascript:/i.test(value)) node.setAttribute(name, '#');
+		}
+	}
+	return doctypeOf(doc) + doc.documentElement.outerHTML;
+}
