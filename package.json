@@ -10,17 +10,17 @@
 		"format": "prettier --write --cache --experimental-cli ."
 	},
 	"dependencies": {
-		"handlebars": "^4.7.8",
-		"react": "^19.1.0",
-		"react-dom": "^19.1.0"
+		"handlebars": "^4.7.10",
+		"react": "^19.3.1",
+		"react-dom": "^19.3.1"
 	},
 	"devDependencies": {
 		"@types/bun": "latest",
-		"@types/react": "^19.1.6",
-		"@types/react-dom": "^19.1.5",
+		"@types/react": "^19.3.0",
+		"@types/react-dom": "^19.3.0",
 		"eslint": "^9.39.5",
-		"eslint-config-mahir": "^1.3.3",
-		"prettier": "^3.9.6",
-		"typescript": "^5.8.3"
+		"eslint-config-mahir": "^1.4.1",
+		"prettier": "^3.9.10",
+		"typescript": "^5.9.3"
 	}
 }
